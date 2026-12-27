@@ -1,0 +1,26 @@
+{
+  "format": 1,
+  "steps": [
+    {
+      "title": {
+        "es": "Qué hace",
+        "en": "What it does"
+      },
+      "text": {
+        "es": "Si tú lo pides, mantiene tu computadora despierta para que tu IA siga trabajando y ECH0 siga contestando con la pantalla apagada. Cuando cierras ECH0, tu computadora vuelve a dormirse como siempre. No usa internet.",
+        "en": "If you ask for it, it keeps your computer awake so your AI keeps working and ECH0 keeps answering with the screen off. When you close ECH0, your computer goes back to sleeping as usual. It does not use the internet."
+      }
+    },
+    {
+      "title": {
+        "es": "Cómo encenderlo",
+        "en": "How to turn it on"
+      },
+      "text": {
+        "es": "En Ajustes › Energía enciende Mantener la computadora despierta, y apágalo ahí mismo cuando quieras. En la app de ECH0, la primera vez apruebas un ayudante en los ajustes del sistema; con él sigue despierta aun con la tapa cerrada.",
+        "en": "In Settings › Energy turn on Keep the computer awake, and turn it off there whenever you want. In the ECH0 app, the first time you approve a helper in the system settings; with it the computer stays awake even with the lid closed."
+      },
+      "place": "/v1/ajustes#energia"
+    }
+  ]
+}

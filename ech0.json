@@ -1,0 +1,66 @@
+{
+  "format": 1,
+  "name": "energy",
+  "version": "1.0.3",
+  "author": "nix",
+  "type": "plugin",
+  "api": 4,
+  "ech0": "0.35.0",
+  "title": {
+    "es": "Energía",
+    "en": "Energy"
+  },
+  "summary": {
+    "es": "Mantiene tu computadora despierta mientras tu IA trabaja, si tú lo pides.",
+    "en": "Keeps your computer awake while your AI works, if you ask for it."
+  },
+  "description": {
+    "es": "Guarda lo que eliges en Ajustes › Mantener la computadora despierta y lo hace: en la app de ECH0 lo sostiene la app (con la tapa cerrada, con el ayudante que apruebas una vez); en Windows y en Linux, y en una computadora donde instalaste ECH0 con una línea, lo sostiene ECH0 mismo mientras está abierto, sin permisos especiales. Al cerrar ECH0 tu computadora vuelve a poder dormir. No usa la red.",
+    "en": "Keeps what you choose in Settings › Keep the computer awake and does it: in the ECH0 app the app holds it (with the lid closed, through the helper you approve once); on Windows and Linux, and on a computer where you installed ECH0 with one line, ECH0 itself holds it while it is open, with no special permission. When ECH0 closes your computer can sleep again. It uses no network."
+  },
+  "licence": "MIT",
+  "price": {
+    "model": "free"
+  },
+  "permissions": {},
+  "start": {
+    "runtime": "python",
+    "args": [
+      "-m",
+      "ech0_plugin"
+    ]
+  },
+  "provides": [
+    [
+      "nix.energy",
+      1
+    ]
+  ],
+  "consumes": [
+    [
+      "nix.journal",
+      1,
+      "optional"
+    ]
+  ],
+  "events": [],
+  "http": [
+    {
+      "prefix": "/energia/app",
+      "gate": "public"
+    },
+    {
+      "prefix": "/energia",
+      "gate": "owner"
+    }
+  ],
+  "platforms": [
+    "macos",
+    "linux",
+    "windows"
+  ],
+  "placement": {
+    "icon": "mark-energy"
+  },
+  "icon": "icon.svg"
+}

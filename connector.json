@@ -1,0 +1,72 @@
+{
+  "format": 1,
+  "contracts": [
+    {
+      "name": "nix.energy",
+      "version": 1,
+      "summary": {
+        "es": "Mantener tu computadora despierta",
+        "en": "Keeping your computer awake"
+      },
+      "operations": [
+        {
+          "name": "keep_awake.get",
+          "kind": "read",
+          "callers": [
+            "screens",
+            "*"
+          ],
+          "summary": {
+            "es": "Si tu computadora se mantiene despierta y quién la sostiene",
+            "en": "Whether your computer stays awake and who holds it"
+          },
+          "fields": {}
+        },
+        {
+          "name": "keep_awake.set",
+          "kind": "write",
+          "callers": [
+            "screens",
+            "*"
+          ],
+          "proof": "click",
+          "summary": {
+            "es": "Mantener tu computadora despierta, o dejarla dormir",
+            "en": "Keep your computer awake, or let it sleep"
+          },
+          "fields": {
+            "on": {
+              "type": "bool",
+              "required": true
+            }
+          }
+        },
+        {
+          "name": "keep_awake.open_settings",
+          "kind": "write",
+          "callers": [
+            "screens",
+            "*"
+          ],
+          "where": "this_computer",
+          "proof": "click",
+          "summary": {
+            "es": "Abrir el ajuste del sistema que lo permite",
+            "en": "Open the system setting that allows it"
+          },
+          "fields": {}
+        }
+      ]
+    }
+  ],
+  "about": {
+    "stays": {
+      "es": "Si quitas Energía, tu computadora vuelve a dormirse cuando lo decida el sistema.",
+      "en": "If you remove Energy, your computer sleeps again when the system decides."
+    },
+    "absent": {
+      "es": "Energía no está funcionando ahora.",
+      "en": "Energy is not running now."
+    }
+  }
+}
