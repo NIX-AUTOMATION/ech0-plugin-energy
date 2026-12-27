@@ -1,7 +1,8 @@
 {
   "format": 1,
   "name": "energy",
-  "version": "1.0.3",
+  "version": "1.0.4",
+  "repository": "https://github.com/NIX-AUTOMATION/ech0-plugin-energy",
   "author": "nix",
   "type": "plugin",
   "api": 4,
