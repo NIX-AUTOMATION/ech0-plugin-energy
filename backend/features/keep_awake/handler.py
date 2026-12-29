@@ -16,11 +16,9 @@ from pathlib import Path
 
 from ech0_plugin import Invalid
 
+from ...domain import keep_awake as rules
+from ...domain.keep_awake import SAID_OFF, SAID_ON, SAID_REFUSED  # noqa: F401  (their old home)
 from ...ports import Journal, Sleep
-
-SAID_ON = "mantener la computadora despierta: sí"
-SAID_OFF = "mantener la computadora despierta: no"
-SAID_REFUSED = "mantener la computadora despierta: esta computadora no lo permitió"
 
 
 class KeepAwake:
@@ -34,8 +32,7 @@ class KeepAwake:
 
     def get(self) -> dict:
         who = self.sleep.holder(self.edition())
-        answer = {"awake": self.sleep.read_setting(self.path), "helper": self.sleep.ayudante(),
-                  "mac": sys.platform == "darwin", "own": who in ("self", "child"), "can": who is not None}
+        answer = rules.describe(self.sleep.read_setting(self.path), self.sleep.ayudante(), sys.platform == "darwin", who)
         if who == "child":
             answer["held"] = self.sleep.held()
         return answer
@@ -48,14 +45,14 @@ class KeepAwake:
         # `cannot` (added inside v1): this computer cannot do it, and the wish stays off. Where nothing here holds it
         # (no systemd-inhibit, Linux inside Windows, a container) nothing is saved; where the child is refused by the
         # system, or on Linux its lock does not show in the system's list (within GRACE), the wish is put back to off.
-        if on and who is None:
-            return {"awake": False, "helper": self.sleep.ayudante(), "cannot": True}
+        if rules.refused_before_saving(on, who):
+            return rules.cannot(self.sleep.ayudante())
         self.sleep.save_setting(self.path, on, edition)
         if on and who == "child" and not self.sleep.held(wait=self.sleep.GRACE):
             self.sleep.save_setting(self.path, False, edition)
             self.journal.append("panel", SAID_REFUSED)
-            return {"awake": False, "helper": self.sleep.ayudante(), "cannot": True}
-        self.journal.append("panel", SAID_ON if on else SAID_OFF)
+            return rules.cannot(self.sleep.ayudante())
+        self.journal.append("panel", rules.said(on))
         return {"awake": on, "helper": self.sleep.ayudante()}
 
     def open_settings(self) -> dict:

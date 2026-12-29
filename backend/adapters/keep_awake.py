@@ -35,7 +35,6 @@ import json
 import os
 import platform as platform_info
 import queue
-import re
 import secrets
 import shutil
 import subprocess
@@ -45,10 +44,13 @@ import time
 from collections.abc import Callable
 from pathlib import Path
 
-# What the app can report about the helper.
-ESTADOS = {"ok", "falta_aprobar", "no_registrado", "error"}
-# No word from the app in this time means no app (a checkout, or it hung).
-SIN_APP = 30.0
+from ..domain import keep_awake as rules
+from ..domain.system_lists import (GNOME_BUS, GNOME_PATH, GNOME_SUSPEND, LOGIND_WHAT, WHO,  # noqa: F401
+                                   gnome_inhibitors, gnome_number, gnome_text, logind_lists)
+
+# What the app can report about the helper, and how long its silence is believed (domain/keep_awake.py).
+ESTADOS = rules.HELPER_STATES
+SIN_APP = rules.NO_APP_AFTER
 # Where the panel sends the user when this needs something from the system. On macOS, System Settings › General ›
 # Login Items, where the privileged helper is approved. On Windows there is no helper to approve (this process holds
 # it, see below), so the useful place is Settings › System › Power & sleep, where the user decides what the laptop
@@ -177,14 +179,8 @@ MAC_GRACE = 1.0
 CONFIRM_S = 1.5
 CONFIRM_PAUSE_S = 0.05
 LOOK_TIMEOUT_S = 2.0
-# What each way registers under, and what is looked for in the lists.
-WHO = "ECH0"
+# What each way registers under, and what is looked for in the lists: domain/system_lists.py.
 WHY = "Keep the computer awake"
-LOGIND_WHAT = frozenset({"idle", "sleep"})
-# The GNOME session's flag for «do not suspend» (gnome-session's GsmInhibitorFlag), and its names on the bus.
-GNOME_SUSPEND = 4
-GNOME_BUS = "org.gnome.SessionManager"
-GNOME_PATH = "/org/gnome/SessionManager"
 # How many of the session's inhibitors are asked about, newest first.
 GNOME_LOOKS = 16
 
@@ -259,55 +255,6 @@ def child_argv(platform: str | None = None, which: Callable[[str], str | None] =
 
 
 # ── Linux: whether the system lists the lock ────────────────────────────────
-
-_OLD_WHO = re.compile(r"Who: (\S+) \(UID (\d+)/\S+, PID (\d+)/\S+\)")
-_GNOME_LIST = re.compile(r"\(\[objectpath ((?:'[^']*')(?:, '[^']*')*)\],\)")
-_GNOME_INHIBITOR = re.compile(GNOME_PATH + r"/Inhibitor\d+")
-
-
-def logind_lists(listing: str, pid: int, uid: int) -> bool:
-    """Whether `listing` (what `systemd-inhibit --list` printed) names the lock ECH0 asked for: held by process `pid`
-    of account `uid`, under ECH0's name, against exactly idle and sleep, in the mode that blocks. Read strictly, in
-    both shapes systemd prints: the table (one line per lock: WHO UID USER PID COMM WHAT WHY MODE) and, before it,
-    one block of «Who / What / Why / Mode» lines per lock. Anything else is a no."""
-    lines = listing.splitlines()
-    for line in lines:
-        cells = line.split()
-        if (len(cells) >= 8 and cells[0] == WHO and cells[1] == str(uid) and cells[3] == str(pid)
-                and frozenset(cells[5].split(":")) == LOGIND_WHAT and cells[-1] == "block"):
-            return True
-    for at, line in enumerate(lines):
-        who = _OLD_WHO.fullmatch(line.strip())
-        if who is None or who.group(1) != WHO or who.group(2) != str(uid) or who.group(3) != str(pid):
-            continue
-        rest = [each.strip() for each in lines[at + 1:at + 4]]
-        if (len(rest) == 3 and rest[0].startswith("What: ") and frozenset(rest[0][6:].split(":")) == LOGIND_WHAT
-                and rest[1].startswith("Why: ") and rest[2] == "Mode: block"):
-            return True
-    return False
-
-
-def gnome_inhibitors(answer: str) -> list[str]:
-    """The inhibitors' paths in gdbus' answer to the session's GetInhibitors; empty for anything that is not exactly
-    that answer with exactly such paths."""
-    found = _GNOME_LIST.fullmatch(answer.strip())
-    if found is None:
-        return []
-    paths = [each[1:-1] for each in found.group(1).split(", ")]
-    return paths if all(_GNOME_INHIBITOR.fullmatch(path) for path in paths) else []
-
-
-def gnome_text(answer: str) -> str | None:
-    """The one text in gdbus' answer («('ECH0',)»), or None."""
-    found = re.fullmatch(r"\('([^']*)',\)", answer.strip())
-    return found.group(1) if found else None
-
-
-def gnome_number(answer: str) -> int | None:
-    """The one number in gdbus' answer («(uint32 4,)»), or None."""
-    found = re.fullmatch(r"\(uint32 (\d+),\)", answer.strip())
-    return int(found.group(1)) if found else None
-
 
 def _look(argv: list[str]) -> str | None:
     """What a command that only lists printed, or None when it failed, took too long or printed no text. Its words
@@ -531,16 +478,14 @@ def held(wait: float = 0.0) -> bool:
 
 def reportar(state: str, now: float | None = None) -> None:
     """What the Mac app said about its helper. An unknown state counts as an error."""
-    _ayudante["estado"] = state if state in ESTADOS else "error"
+    _ayudante["estado"] = rules.reported(state)
     _ayudante["at"] = time.monotonic() if now is None else now
 
 
 def ayudante(now: float | None = None) -> str | None:
     """The helper's state as the app said it, or None when the app has said nothing for a while (SIN_APP)."""
     now = time.monotonic() if now is None else now
-    if _ayudante["estado"] is None or now - _ayudante["at"] > SIN_APP:
-        return None
-    return _ayudante["estado"]
+    return rules.helper_now(_ayudante["estado"], _ayudante["at"], now)
 
 
 def shutdown() -> None:

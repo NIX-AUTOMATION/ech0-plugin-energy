@@ -27,5 +27,12 @@ class Sleep(Protocol):
     def reportar(self, state: str, now: float | None = None) -> None: ...
 
 
+class Requester(Protocol):
+    """Who forwarded a request to the plugin's routes, from its headers: `ech0_plugin.platform.door.requester` over this
+    plugin's ctx (None when no door vouches for it)."""
+
+    def __call__(self, headers: object) -> dict | None: ...
+
+
 class Journal(Protocol):
     def append(self, kind: str, detail: str, project: str | None = None) -> None: ...

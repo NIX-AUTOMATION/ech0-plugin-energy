@@ -23,11 +23,11 @@ from typing import Any
 from ech0_plugin.platform import door
 from ech0_plugin.server import Request, Response
 
-from ..keep_awake.handler import SAID_OFF, SAID_ON
+from ...domain.hosts import LOOPBACK, loopback_host  # noqa: F401
+from ...domain.keep_awake import said
 
 SHUTDOWN_HEADER = "x-ech0-shutdown"
 TOKEN_VARIABLE = "ECH0_SHUTDOWN_TOKEN"
-LOOPBACK = ("127.0.0.1", "localhost", "[::1]", "::1")
 NOT_THERE = {"error": "no existe esa ruta"}
 REFUSED = {"error": "not allowed"}
 SIGN_IN = {"error": "sign in required"}
@@ -40,15 +40,7 @@ def _json(status: int, body: Any) -> Response:
     return status, {"Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store"}, json.dumps(body)
 
 
-def _loopback_host(value: str | None) -> bool:
-    if not value:
-        return True
-    host = value.strip().lower()
-    if host.startswith("["):
-        host = host[: host.find("]") + 1] if "]" in host else host
-    else:
-        host = host.rsplit(":", 1)[0] if host.count(":") == 1 else host
-    return host in LOOPBACK
+_loopback_host = loopback_host
 
 
 def _from_this_computer(requester: dict) -> bool:
@@ -56,10 +48,12 @@ def _from_this_computer(requester: dict) -> bool:
 
 
 class Routes:
-    def __init__(self, ctx: Any, keep_awake: Any, token: Callable[[], str] | None = None) -> None:
-        """`keep_awake`: features/keep_awake/handler.py's KeepAwake; `token`: the Mac app's secret, read once at start
-        from the environment the base passed on."""
-        self.ctx = ctx
+    def __init__(self, requester: Callable[[Any], dict | None], keep_awake: Any,
+                 token: Callable[[], str] | None = None) -> None:
+        """`keep_awake`: the contract's feature (its `sleep`, `path`, `edition`, `journal`, `open_settings`), handed in by setup; `token`: the Mac app's secret, read once at start
+        from the environment the base passed on; `requester`: who forwarded a request, read from its headers through the
+        shared check (ports.Requester, wired by setup)."""
+        self.requester = requester
         self.ka = keep_awake
         secret = os.environ.get(TOKEN_VARIABLE, "") if token is None else None
         self.token = token if token is not None else (lambda: secret)
@@ -68,7 +62,7 @@ class Routes:
         path = request.path.rstrip("/") or "/"
         if path == "/energia/app":
             return self._app(request)
-        requester = door.requester(self.ctx, request.headers)
+        requester = self.requester(request.headers)
         if requester is None or requester.get("who") != "owner":
             return _json(401, SIGN_IN)
         if path == "/energia" and request.method == "GET":
@@ -84,7 +78,7 @@ class Routes:
             if not isinstance(value, bool):
                 return _json(400, {"error": "awake tiene que ser true o false"})
             self.ka.sleep.save_setting(self.ka.path, value, self.ka.edition())
-            self.ka.journal.append("panel", SAID_ON if value else SAID_OFF)
+            self.ka.journal.append("panel", said(value))
             return _json(200, {"awake": value, "helper": self.ka.sleep.ayudante()})
         if path == "/energia/ajustes" and request.method == "POST":
             if not _from_this_computer(requester):
@@ -104,7 +98,7 @@ class Routes:
         if request.header(door.CALLER_HEADER) is not None:
             # Forwarded: only by the principal door (the shared check), and never for a request from outside this
             # computer.
-            requester = door.requester(self.ctx, request.headers)
+            requester = self.requester(request.headers)
             if requester is None or requester.get("via") == "tunnel" or requester.get("off_computer"):
                 return _json(403, REFUSED)
         state = (request.query.get("helper") or [""])[0]

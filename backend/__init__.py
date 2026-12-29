@@ -6,15 +6,16 @@ is `<home>/energia.json`, the same file as before. At start it applies the saved
 on Windows this process holds the computer awake itself; on Linux and on a Mac installed with the line a child process
 holds it; in the Mac app the app does, polling here. At stop the child ends and Windows' request is released.
 
-Hexagon: ports/ (what the features need), adapters/ (the computer's sleep, the settings),
-features/keep_awake (the contract) and features/app_poll (the routes). This entry point wires them.
+Shape: domain/ (the switch's rules and how the system's lists are read, pure), ports/ (what the features need),
+adapters/ (the computer's sleep, the settings), features/keep_awake (the contract) and features/app_poll (the routes),
+which never import each other. This entry point is the only place that reads `ctx` and wires them.
 """
 
 from __future__ import annotations
 
 from pathlib import Path
 
-from ech0_plugin.platform import journal, paths
+from ech0_plugin.platform import door, journal, paths
 
 from .adapters import keep_awake
 from .adapters.settings_opener import open_settings
@@ -39,7 +40,7 @@ def setup(ctx):
     except Exception as err:  # boundary: process — the system's sleep; the plugin serves its switch anyway
         ctx.log.warning(f"energy: the saved wish could not be applied at start ({type(err).__name__})")
     ctx.provide(CONTRACT, 1, feature.table())
-    ctx.serve("/energia", Routes(ctx, feature))
+    ctx.serve("/energia", Routes(lambda headers: door.requester(ctx, headers), feature))
     ctx.on_stop(keep_awake.shutdown)
     ctx.log.info(f"{ctx.name} {ctx.version} up: serving {CONTRACT} v1 and /energia")
     return None
